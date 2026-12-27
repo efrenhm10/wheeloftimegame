@@ -138,12 +138,42 @@ class Game {
     this.ui.setTouchControls(on, this.device);
   }
 
-  /** Cast on a phone: the gathered weave, else the last one, else a raw flow of your affinity. */
-  touchCast(x, y) {
+  /** The pattern a phone Cast releases: the gathered weave, else the last one, else a raw flow of your affinity. */
+  touchPattern() {
     const w = this.weaver;
-    if (w.threads.length) return w.release(x, y);
-    if (w.lastPattern) return w.recastLast(x, y);
-    return w.castPattern([this.player.affinity ?? 'fire'], x, y);
+    if (w.threads.length) return w.threads;
+    if (w.lastPattern) return w.lastPattern;
+    return [this.player.affinity ?? 'fire'];
+  }
+
+  /**
+   * Cast on a phone. A tap while the weave is still settling is remembered and fires the moment
+   * it is ready (no message); holding Cast keeps repeating it.
+   */
+  touchCast(target = null) {
+    const aim = target ?? this.autoAim();
+    const result = this.weaver.castPattern(this.touchPattern().slice(), aim.x, aim.y, { quiet: true });
+    if (result === 'cooldown') this.touchQueue = { target, until: performance.now() + 1500 };
+    else this.touchQueue = null;
+    return result;
+  }
+
+  updateTouchCasting() {
+    if (!this.touchEnabled) return;
+    const queued = this.touchQueue && performance.now() < this.touchQueue.until;
+    if (!this.touchCastHeld && !queued) {
+      this.touchQueue = null;
+      return;
+    }
+    if (this.weaver.patternCooldown(this.touchPattern()) > 0) return;
+    if (this.touchCastHeld && !queued) {
+      // Holding never overdraws by itself: it waits for the Power to return.
+      const weave = this.weaver.identify(this.touchPattern());
+      const cost = weave ? this.weaver.assess(weave).cost ?? 0 : 0;
+      if (this.player.power < cost) return;
+    }
+    this.touchCast(this.touchCastHeld ? null : this.touchQueue?.target ?? null);
+    if (!this.touchCastHeld) this.touchQueue = null;
   }
 
   /** The nearest visible foe, or a point ahead of you: where a touch "Cast" aims. */
@@ -202,14 +232,21 @@ class Game {
         this.safely('touch', () => {
           const aim = this.autoAim();
           if (action === 'dash') this.input.queue('dash');
-          else if (action === 'cast') this.touchCast(aim.x, aim.y);
-          else if (action === 'repeat') this.weaver.recastLast(aim.x, aim.y);
+          else if (action === 'cast') {
+            this.touchCastHeld = true;
+            this.touchCast();
+          }
+          else if (action === 'repeat') this.weaver.recastLast(aim.x, aim.y, { quiet: true });
           else if (action === 'clear') this.weaver.clearThreads();
           else if (action === 'ability') this.weaver.useAjahAbility();
           else if (action === 'artifact') this.weaver.useArtifact();
         });
       });
     }
+    const castBtn = document.getElementById('touch-cast');
+    for (const type of ['pointerup', 'pointercancel', 'pointerleave', 'lostpointercapture']) castBtn.addEventListener(type, () => {
+      this.touchCastHeld = false;
+    });
     for (const btn of document.querySelectorAll('[data-device]')) btn.addEventListener('click', () => this.setDevice(btn.dataset.device));
     window.matchMedia?.('(pointer: coarse)').addEventListener?.('change', () => this.applyTouchMode());
   }
@@ -278,7 +315,7 @@ class Game {
       const { worldX, worldY } = this.input.mouse;
       this.safely('weave', () => {
         if (e.button === 2) this.weaver.recastLast(worldX, worldY);
-        else if (e.button === 0 && e.pointerType === 'touch') this.touchCast(worldX, worldY);
+        else if (e.button === 0 && e.pointerType === 'touch') this.touchCast({ x: worldX, y: worldY });
         else if (e.button === 0) this.weaver.release(worldX, worldY);
       });
     });
@@ -766,6 +803,7 @@ class Game {
         this.exploreTimer = 0.2;
         this.map.explore(p.x, p.y, p.visionRadius);
       }
+      this.safely('touch', () => this.updateTouchCasting());
       this.updateCamera(dt);
     }
     if (this.state !== 'paused' && !this.ui.dialogueOpen) this.effects.update(dt);

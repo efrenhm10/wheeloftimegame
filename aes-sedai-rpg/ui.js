@@ -299,12 +299,15 @@ export class UI {
 
   toast(text, tone = 'info', seconds = 3.5) {
     const now = performance.now();
+    // On a phone, messages stay brief and few, so they never bury the battle.
+    const phone = this.touchOn && this.game.state === 'mission';
+    if (phone) seconds = Math.min(seconds, tone === 'danger' ? 3 : 2.2);
     const last = this.toastHistory.get(text);
     if (last && now - last < 1200) return;
     this.toastHistory.set(text, now);
     const el = h('div', { class: `toast toast--${tone}`, role: tone === 'danger' || tone === 'error' ? 'alert' : 'status', text });
     this.el.toasts.append(el);
-    while (this.el.toasts.children.length > 5) this.el.toasts.firstElementChild.remove();
+    while (this.el.toasts.children.length > (phone ? 2 : 5)) this.el.toasts.firstElementChild.remove();
     setTimeout(() => {
       el.classList.add('toast--leaving');
       setTimeout(() => el.remove(), 400);
@@ -468,11 +471,13 @@ export class UI {
   updateAbilities(p) {
     if (this.touchOn) {
       const w = this.game.weaver;
-      const pattern = w.threads.length ? w.threads : w.lastPattern ?? [p.affinity];
+      const pattern = this.game.touchPattern();
       const weave = w.identify(pattern);
-      const castLabel = `Cast${weave ? `: ${weave.name}` : ''}`;
+      const cd = w.patternCooldown(pattern);
+      const castLabel = `Cast${weave ? `: ${weave.name}` : ''}${cd > 0.15 ? ` ${cd.toFixed(1)}s` : ''}`;
       const castBtn = $('touch-cast');
       if (castBtn.textContent !== castLabel) castBtn.textContent = castLabel;
+      castBtn.classList.toggle('touch-btn--cooling', cd > 0.15);
       const ability = p.ajahDef?.ability;
       const ab = $('touch-ability');
       ab.hidden = ability?.key !== 'F';

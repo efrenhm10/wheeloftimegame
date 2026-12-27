@@ -471,23 +471,30 @@ export class Weaver {
 
   // -- casting ----------------------------------------------------------------
 
-  release(tx, ty) {
+  release(tx, ty, opts) {
     if (!this.threads.length) {
       this.game.ui.toast(this.game.ui.controlHint('gather'), 'info');
       return false;
     }
-    return this.castPattern(this.threads.slice(), tx, ty);
+    return this.castPattern(this.threads.slice(), tx, ty, opts);
   }
 
-  recastLast(tx, ty) {
+  recastLast(tx, ty, opts) {
     if (!this.lastPattern) {
       this.game.ui.toast('No previous weave to repeat.', 'info');
       return false;
     }
-    return this.castPattern(this.lastPattern.slice(), tx, ty);
+    return this.castPattern(this.lastPattern.slice(), tx, ty, opts);
   }
 
-  castPattern(threads, tx, ty) {
+  /** Seconds until this pattern can be cast again (0 if ready or unknown). */
+  patternCooldown(threads) {
+    const weave = threads?.length ? this.identify(threads) : null;
+    return weave ? Math.max(this.cooldowns[weave.id] ?? 0, this.globalCooldown) : this.globalCooldown;
+  }
+
+  /** opts.quiet: return 'cooldown' instead of announcing a weave that is still settling. */
+  castPattern(threads, tx, ty, { quiet = false } = {}) {
     const game = this.game;
     const p = this.player;
     if (p.downed) return false;
@@ -495,7 +502,8 @@ export class Weaver {
       game.ui.toast(`The Source slips away from you (${Math.ceil(p.channelLock)}s).`, 'danger');
       return false;
     }
-    if (p.stun > 0 || this.globalCooldown > 0) return false;
+    if (p.stun > 0) return false;
+    if (this.globalCooldown > 0) return quiet ? 'cooldown' : false;
     const weave = this.identify(threads);
     if (!weave) {
       this.fizzle('The flows tangle and snap back into you.', 8);
@@ -512,6 +520,7 @@ export class Weaver {
       return false;
     }
     if (a.status === 'cooldown') {
+      if (quiet) return 'cooldown';
       game.ui.toast(`${weave.name} is still settling (${a.cooldown.toFixed(1)}s).`, 'info');
       return false;
     }
