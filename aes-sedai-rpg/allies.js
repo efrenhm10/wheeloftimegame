@@ -174,6 +174,103 @@ export class Warder {
   }
 }
 
+/**
+ * A named character of the story fighting beside you (Rand, Nynaeve, Egwene...). Channelers attack
+ * from range; others close to melee. They can fall, bleed out and die, and the saga remembers.
+ * record: { name, alive, fateKey }
+ */
+export class StoryAlly extends Warder {
+  constructor(manager, record, slot, x, y, opts = {}) {
+    super(manager, record, slot, x, y);
+    this.color = opts.color ?? '#e6e1d6';
+    this.accent = opts.accent ?? '#ffffff';
+    this.ranged = opts.ranged ?? null;
+    this.maxHp = Math.round(this.maxHp * (opts.hpMult ?? 1));
+    this.hp = this.maxHp;
+    this.damage *= opts.damageMult ?? 1;
+    this.title = opts.title ?? '';
+  }
+
+  update(dt) {
+    if (this.dead) return;
+    if (this.downed || !this.ranged) {
+      super.update(dt);
+      return;
+    }
+    const game = this.game;
+    this.flash = Math.max(0, this.flash - dt);
+    const player = game.player;
+    if (!this.target || this.target.dead || dist(this.x, this.y, this.target.x, this.target.y) > this.ranged.range + 120) {
+      this.target = game.enemies.nearest(this.x, this.y, this.ranged.range + 100, (e) => e.countsAsHostile && e.isVisibleTo(player));
+    }
+    this.attackTimer -= dt;
+    const t = this.target;
+    if (t && dist(this.x, this.y, t.x, t.y) <= this.ranged.range && game.map.lineOfSight(this.x, this.y, t.x, t.y)) {
+      this.facing = Math.atan2(t.y - this.y, t.x - this.x);
+      if (this.attackTimer <= 0) {
+        t.takeDamage(this.ranged.damage * (1 + player.level * 0.05), { source: 'ally', stun: this.ranged.stun ?? 0 });
+        game.effects.beam(this.x, this.y, t.x, t.y, this.ranged.color, 3, 0.15);
+        this.attackTimer = this.ranged.cooldown;
+      }
+      return;
+    }
+    // Keep near the player, a little behind.
+    const angle = player.facing + Math.PI + (this.slot - 1) * 0.7;
+    const fx = player.x + Math.cos(angle) * 64;
+    const fy = player.y + Math.sin(angle) * 64;
+    const d = dist(this.x, this.y, fx, fy);
+    if (d > 16) {
+      const dir = this.nav.steer(game.map, this, fx, fy, dt);
+      const speed = this.speed * clamp(d / 80, 0.4, 1.2);
+      game.map.moveCircle(this, dir.x * speed * dt, dir.y * speed * dt);
+      this.facing = Math.atan2(dir.y, dir.x);
+    }
+  }
+
+  render(ctx, time) {
+    if (this.dead) return;
+    if (this.downed) {
+      super.render(ctx, time);
+      ctx.font = '600 11px Georgia, serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#ffb0b0';
+      const him = ['rand', 'mat', 'lan'].includes(this.record.fateKey);
+      ctx.fillText(`${this.name}: heal ${him ? 'him' : 'her'}!`, this.x, this.y - 26);
+      return;
+    }
+    ctx.save();
+    ctx.translate(this.x, this.y);
+    ctx.fillStyle = 'rgba(0,0,0,0.3)';
+    ctx.beginPath();
+    ctx.ellipse(0, 9, 12, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.rotate(this.facing);
+    ctx.fillStyle = this.flash > 0 ? '#fff' : this.color;
+    ctx.beginPath();
+    ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = this.accent;
+    ctx.beginPath();
+    ctx.arc(0, 0, this.radius * 0.45, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#e9cfae';
+    ctx.beginPath();
+    ctx.arc(5, 0, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    ctx.font = '600 11px Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#ffe9a8';
+    ctx.fillText(this.name, this.x, this.y - 22);
+    if (this.hp < this.maxHp) {
+      ctx.fillStyle = 'rgba(0,0,0,0.6)';
+      ctx.fillRect(this.x - 16, this.y - 19, 32, 3);
+      ctx.fillStyle = '#5fd36a';
+      ctx.fillRect(this.x - 16, this.y - 19, 32 * clamp(this.hp / this.maxHp, 0, 1), 3);
+    }
+  }
+}
+
 /** Fever-stricken civilian whose life drains until a healing weave mends them fully. */
 export class WoundedNPC {
   constructor(manager, opts) {
@@ -338,6 +435,13 @@ export class AllyManager {
         const pos = this.game.map.findOpenNear(x - 30 + i * 30, y + 36, 12);
         this.warders.push(new Warder(this, record, i, pos.x, pos.y));
       });
+  }
+
+  addStoryAlly(record, opts, x, y) {
+    const pos = this.game.map.findOpenNear(x, y, 12);
+    const ally = new StoryAlly(this, record, this.warders.length, pos.x, pos.y, opts);
+    this.warders.push(ally);
+    return ally;
   }
 
   addNPC(opts) {

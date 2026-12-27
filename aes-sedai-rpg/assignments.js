@@ -35,7 +35,7 @@ const AJAH_TASK = { gray: 'treaty', blue: 'investigation', green: 'incursion', y
 // Region maps
 // ---------------------------------------------------------------------------
 
-function buildTown(rng) {
+export function buildTown(rng) {
   const m = new TileMap(52, 36, T.DIRT, rng.int(1, 1e6));
   m.outline(0, 0, 52, 36, T.WALL);
   for (const r of [8, 17, 26]) m.rect(1, r, 50, 2, T.PATH);
@@ -63,7 +63,7 @@ function buildTown(rng) {
   return { map: m, spawn: at(3, 17.5), terrain: 'town' };
 }
 
-function buildCountry(rng) {
+export function buildCountry(rng) {
   const m = new TileMap(60, 34, T.GRASS, rng.int(1, 1e6));
   m.outline(0, 0, 60, 34, T.HEDGE);
   for (let c = 1; c < 59; c++) {
@@ -84,7 +84,7 @@ function buildCountry(rng) {
   return { map: m, spawn: at(3, 17), terrain: 'country' };
 }
 
-function buildBorder(rng) {
+export function buildBorder(rng) {
   const m = new TileMap(52, 36, T.BLIGHT, rng.int(1, 1e6));
   m.outline(0, 0, 52, 36, T.WALL);
   for (let i = 0; i < 90; i++) m.set(rng.int(1, 50), rng.int(1, 34), T.DIRT);
@@ -119,7 +119,7 @@ function buildCourt(rng) {
   return { map: m, spawn: at(3, 14.5), terrain: 'court' };
 }
 
-function buildRuins(rng) {
+export function buildRuins(rng) {
   const m = new TileMap(50, 34, T.FLOOR, rng.int(1, 1e6));
   m.outline(0, 0, 50, 34, T.WALL);
   for (let i = 0; i < 70; i++) m.set(rng.int(1, 48), rng.int(1, 32), T.RUBBLE);

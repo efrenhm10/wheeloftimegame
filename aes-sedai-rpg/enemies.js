@@ -24,7 +24,7 @@ export const ENEMY_TYPES = {
     name: 'Myrddraal', faction: 'shadowspawn', hp: 150, speed: 112, radius: 13, damage: 19,
     attackRange: 18, attackCooldown: 1.0, windup: 0.3, xp: 70, aggroRange: 440,
     shape: 'fade', color: '#1f1a2b', accent: '#a7a3b5', stunResist: 0.5, dread: 170,
-    shadowstep: 7, pacifyImmune: true,
+    shadowstep: 7, pacifyImmune: true, linkMaster: true,
   },
   grayman: {
     name: 'Gray Man', faction: 'shadowspawn', hp: 34, speed: 118, radius: 11, damage: 22,
@@ -96,6 +96,41 @@ export const ENEMY_TYPES = {
     name: 'Child of the Light', faction: 'human', human: true, capturable: true, hp: 50, speed: 96, radius: 12,
     damage: 12, attackRange: 18, attackCooldown: 1.05, windup: 0.3, xp: 16, aggroRange: 340,
     shape: 'human', color: '#f0ece0', accent: '#d4a62a',
+  },
+  seanchan: {
+    name: 'Seanchan soldier', faction: 'human', human: true, capturable: true, threatensLife: true, hp: 52, speed: 96,
+    radius: 12, damage: 12, attackRange: 18, attackCooldown: 1.0, windup: 0.3, xp: 16, aggroRange: 360,
+    shape: 'human', color: '#2c3358', accent: '#c9a64a',
+  },
+  suldam: {
+    name: 'Sul\'dam', faction: 'human', human: true, capturable: true, threatensLife: true, releasesLinked: true, hp: 44,
+    speed: 90, radius: 12, damage: 9, attackRange: 14, attackCooldown: 1.1, windup: 0.3, xp: 18, aggroRange: 360,
+    shape: 'human', color: '#8a2a2a', accent: '#e0c070',
+  },
+  damane: {
+    name: 'Damane', faction: 'human', human: true, capturable: true, severable: true, threatensLife: true, hp: 70, speed: 70,
+    radius: 11, damage: 6, attackRange: 14, attackCooldown: 1.2, windup: 0.3, xp: 22, aggroRange: 440,
+    shape: 'channeler', color: '#4a4a52', accent: '#bfe6ff',
+    ranged: { damage: 15, speed: 360, cooldown: 1.8, range: 400, windup: 0.4, color: '#e9f4ff', keepAway: 160 },
+  },
+  aiel: {
+    name: 'Shaido Aiel', faction: 'human', human: true, capturable: true, threatensLife: true, hp: 56, speed: 118,
+    radius: 12, damage: 13, attackRange: 16, attackCooldown: 0.9, windup: 0.25, xp: 18, aggroRange: 400,
+    shape: 'human', color: '#a08a5a', accent: '#5a4a30',
+  },
+  ashaman: {
+    name: 'Asha\'man', faction: 'human', human: true, capturable: true, severable: true, threatensLife: true, hp: 90,
+    speed: 96, radius: 12, damage: 10, attackRange: 14, attackCooldown: 1.0, windup: 0.3, xp: 40, aggroRange: 460,
+    shape: 'channeler', color: '#151515', accent: '#c0c0c0', stunResist: 0.3,
+    ranged: { damage: 20, speed: 380, cooldown: 1.6, range: 420, windup: 0.35, color: '#9a8a6a', keepAway: 200 },
+  },
+  forsaken: {
+    name: 'Forsaken', faction: 'human', human: true, capturable: true, severable: true, threatensLife: true, hp: 520,
+    speed: 100, radius: 15, damage: 18, attackRange: 18, attackCooldown: 1.0, windup: 0.3, xp: 260, aggroRange: 560,
+    shape: 'channeler', color: '#0a0a0a', accent: '#c94bff', stunResist: 0.5, pacifyImmune: true,
+    ranged: { damage: 22, speed: 380, cooldown: 1.2, range: 460, windup: 0.3, color: '#c94bff', keepAway: 210, volley: 3 },
+    surge: { interval: 6, radius: 135, damage: 28, windup: 0.8 },
+    shieldBreak: 4,
   },
   tower_guard: {
     name: 'Tower Guard', faction: 'human', human: true, capturable: true, hp: 48, speed: 100, radius: 12,
@@ -373,7 +408,7 @@ export class Enemy {
   get canBeCaptured() {
     if (!this.def.capturable || this.dead) return false;
     // A man holding saidin can only be seized once shielded, or once worn down and pinned.
-    if (this.type === 'rogue_channeler') return this.shielded > 0 || (this.hp < this.maxHp * 0.3 && (this.stun > 0 || this.root > 0));
+    if (this.type === 'rogue_channeler' || this.type === 'forsaken') return this.shielded > 0 || (this.hp < this.maxHp * 0.3 && (this.stun > 0 || this.root > 0));
     return this.stun > 0 || this.root > 0 || this.pacify > 0 || this.shielded > 0;
   }
 
@@ -484,12 +519,24 @@ export class Enemy {
       effects.burst(this.x, this.y, this.def.color === '#141414' ? '#5a1010' : this.def.accent, 14, 140, 0.55, 3);
     }
     events.emit('enemyKilled', this, info);
-    if (this.type === 'myrddraal') {
-      for (const other of this.manager.list) {
-        if (!other.dead && other.linkedTo === this.id) {
-          effects.text(other.x, other.y - 18, 'Link severed!', '#c9b6ff', 12);
-          other.die({ cause: 'severed', severed: true });
-        }
+    this.releaseLinked();
+  }
+
+  /** A Myrddraal's death kills its linked Trollocs; a sul'dam's fall frees her damane. */
+  releaseLinked() {
+    const { effects, events } = this.game;
+    for (const other of this.manager.list) {
+      if (other.dead || other.linkedTo !== this.id) continue;
+      if (this.def.linkMaster) {
+        effects.text(other.x, other.y - 18, 'Link severed!', '#c9b6ff', 12);
+        other.die({ cause: 'severed', severed: true });
+      } else if (this.def.releasesLinked) {
+        other.dead = true;
+        other.deathTimer = 0.4;
+        effects.ring(other.x, other.y, 28, '#f2e6ff', 0.6, 2);
+        effects.text(other.x, other.y - 20, 'The a\'dam opens: freed!', '#f2e6ff', 12);
+        events.emit('damaneFreed', other);
+        events.emit('enemyKilled', other, { freed: true });
       }
     }
   }
@@ -504,6 +551,7 @@ export class Enemy {
     effects.text(this.x, this.y - 20, 'Captured', '#9ad9ea', 13);
     events.emit('enemyCaptured', this);
     events.emit('enemyKilled', this, { captured: true });
+    this.releaseLinked();
   }
 
   tickStatus(dt) {
