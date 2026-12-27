@@ -249,6 +249,8 @@ export class Player {
     this.runMods = { potency: 1, strain: 1, dangerDecay: 1 };
     // Tower politics state; owned and normalized by towerPolitics.js.
     this.politics = null;
+    // Saga state (null outside Saga mode); owned and normalized by saga.js.
+    this.saga = null;
     this.resetRuntime(0, 0);
   }
 
@@ -571,6 +573,11 @@ export class Player {
     if (input.isDown('KeyS') || input.isDown('ArrowDown')) my += 1;
     if (input.isDown('KeyA') || input.isDown('ArrowLeft')) mx -= 1;
     if (input.isDown('KeyD') || input.isDown('ArrowRight')) mx += 1;
+    // Touch joystick: overrides the keys while held.
+    if (input.axis && Math.hypot(input.axis.x, input.axis.y) > 0.2) {
+      mx = input.axis.x;
+      my = input.axis.y;
+    }
     const dir = normalize(mx, my);
 
     if (input.consume('dash') && this.dashCooldown <= 0 && this.root <= 0) {
@@ -718,6 +725,7 @@ export class Player {
       artifacts: this.artifacts.slice(),
       equippedArtifact: this.equippedArtifact,
       politics: this.politics ? JSON.parse(JSON.stringify(this.politics)) : null,
+      saga: this.saga ? JSON.parse(JSON.stringify(this.saga)) : null,
     };
   }
 
@@ -747,6 +755,7 @@ export class Player {
     p.artifacts = Array.isArray(data.artifacts) ? data.artifacts.filter((a) => typeof a === 'string') : [];
     p.equippedArtifact = p.artifacts.includes(data.equippedArtifact) ? data.equippedArtifact : null;
     p.politics = data.politics && typeof data.politics === 'object' ? data.politics : null;
+    p.saga = data.saga && typeof data.saga === 'object' ? data.saga : null;
     p.resetRuntime(0, 0);
     return p;
   }

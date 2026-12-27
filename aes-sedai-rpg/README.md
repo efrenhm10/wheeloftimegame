@@ -12,6 +12,50 @@ python3 -m http.server 8000
 
 Then open <http://localhost:8000>. Any static server works, for example `npx http-server -p 8000 -c-1`.
 
+## Two ways to play
+
+- **The Saga:** you are the Aes Sedai who finds the Dragon Reborn, walking the road the books gave to Moiraine. You choose:
+  - your **Ajah**;
+  - **how long you have worn the shawl:** Newly raised, Seasoned (about 20 years) or Veteran (80+). This sets your level, prestige, potential, standing with your Ajah and old rivalries;
+  - **why you went looking:** Siuan sent you, the Prophecies, or your Ajah;
+  - **your Warder:** bond Lan, name your own, or none. Red sisters bond no Warders.
+- **Free Tower:** begin as a Novice and climb the White Tower: missions, politics, the Hall and the Amyrlin Seat.
+
+## The Saga
+
+| Book | Chapter | What you face, and what you decide |
+| --- | --- | --- |
+| The Eye of the World | Winternight | Trollocs in Emond's Field. Heal Tam yourself? Let Egwene come? |
+| The Eye of the World | Shadar Logoth | Mashadar and Shadowspawn in the dead city. Catch Mat's dagger (Brown, Blue, White); follow Rand and Mat or Perrin and Egwene |
+| The Eye of the World | The Eye of the World | Elaida in Caemlyn (Red, Gray and White options), then Aginor and Balthamel at the Eye. A Red sister may shield Rand, and end the world |
+| The Great Hunt | Fal Dara | Tell Siuan everything or keep your counsel; see through Liandrin (Blue, White) or give her Rand (Red); stop Padan Fain; guard the Horn |
+| The Great Hunt | Falme | Free Egwene from her sul'dam; send Rand your strength in the sky |
+| The Dragon Reborn | The Stone of Tear | Three friends in Black Ajah cells on timers (Mat buys time); Be'lal in the Heart, and the choice to weave balefire |
+| The Shadow Rising | Rhuidean and the Broken Tower | The Tower splits: stand with Siuan's rebels, Elaida's Tower, or Rand alone |
+| The Fires of Heaven | The Docks of Cairhien | Lanfear: sacrifice yourself through the doorframe (you return at the Last Battle), fight her, or (Brown) twist the ter'angreal |
+| Lord of Chaos | Dumai's Wells | Free Rand from the box, or, if you sided with Elaida, hold it |
+| Winter's Heart | The Cleansing of Saidin | Guard Rand and Nynaeve against the Forsaken |
+| A Memory of Light | Tarmon Gai'don | Demandred at Merrilor, then hold the Pit of Doom while Rand faces the Dark One |
+
+The canon characters fight beside you and can die: heal them before they bleed out. **If Rand dies, only Nynaeve can bring him back, and it costs her the Source.** If she can't, the Dragon has fallen and the game ends. The **Pattern** tab shows:
+- every chapter;
+- everyone's fate;
+- Rand's and Siuan's trust in you;
+- how much the Tower knows about the Dragon;
+- your allegiance;
+- the state of the Horn, the dagger, Callandor, Lanfear and saidin.
+
+At Tarmon Gai'don the ledger is scored into an ending: A Memory of Light, Victory at a Cost, or a victory that feels like defeat. A chapter opens a week after the last, so between chapters there are assignments abroad and Tower politics.
+
+## Playing on a phone
+
+Touch controls turn on automatically on phones and tablets; a **Touch controls** switch on the title and pause screens sets them to Auto, On or Off.
+- **Move:** drag the joystick on the left.
+- **Weave:** tap the element buttons to gather threads, then tap anywhere to cast there, or press **Cast** to aim at the nearest foe.
+- **Buttons:** Dash, Repeat, Clear and your Ajah's abilities sit on the right, with pause at the top.
+
+Turn the phone sideways for the best view.
+
 ## Controls
 
 | Input | Action |
@@ -42,6 +86,7 @@ Then open <http://localhost:8000>. Any static server works, for example `npx htt
 | `towerPolitics.js` | Weekly calendar, the strength hierarchy, Ajah influence, novice sponsorship, Tower Conflict, the conspiracy events, covert missions, the walkable Tower Halls and the Tower Coup |
 | `assignments.js` | The weekly board of assignments abroad across twelve nations: seven procedural mission types, generated region maps, road encounters and an escorted envoy |
 | `ascension.js` | The political climb: forcing a vacancy and winning a Sitter's chair, coalitions, Hall votes and Tower gold projects, the soft coup, and the Amyrlin's rule of the nations |
+| `saga.js` | The Saga: eleven chapters from Winternight to Tarmon Gai'don, canon characters as allies, the Pattern ledger of fates and choices, and the ending |
 | `world.js` | Tile maps, collision, line of sight, secret walls, fog of war, particle and screen-shake effects |
 | `util.js` | Math helpers, seeded RNG, event bus, safe `localStorage` wrapper |
 

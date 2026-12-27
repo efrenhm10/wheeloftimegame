@@ -7,6 +7,7 @@ import { AJAHS, Player, RANKS, SCARS } from './player.js';
 import { ELEMENTS, TER_ANGREAL, WEAVES } from './magic.js';
 import { POLITICS_MISSIONS } from './towerPolitics.js';
 import { ASSIGNMENT_MISSIONS } from './assignments.js';
+import { SAGA_MISSIONS } from './saga.js';
 
 const at = (c, r) => ({ x: c * TILE + TILE / 2, y: r * TILE + TILE / 2 });
 const rankIndexOf = (id) => RANKS.findIndex((r) => r.id === id);
@@ -681,9 +682,12 @@ const failIfDowned = (run) => run.on('playerDowned', () => run.fail('fallen'));
 /** Green Ajah: Warders join; losing one scars the bond. */
 function bringWarders(run) {
   const p = run.player;
+  run.game.saga.spawnWarder(run);
   if (!p.mod('maxWarders', 0)) return;
   run.allies.spawnWarders(p.warders, p.x, p.y);
   run.on('warderDied', (w) => {
+    // Story companions (including a Saga Warder) are mourned by the saga itself.
+    if (w.record?.fateKey) return;
     run.game.weaver.channel.add(35);
     p.stun = Math.max(p.stun, 1.2);
     p.applyScar('bond_severed');
@@ -1938,7 +1942,7 @@ export const MISSIONS = [
   },
 ];
 
-MISSIONS.push(...POLITICS_MISSIONS, ...ASSIGNMENT_MISSIONS);
+MISSIONS.push(...SAGA_MISSIONS, ...POLITICS_MISSIONS, ...ASSIGNMENT_MISSIONS);
 
 export const MISSION_BY_ID = Object.fromEntries(MISSIONS.map((m) => [m.id, m]));
 
@@ -1949,7 +1953,7 @@ export const MISSION_BY_ID = Object.fromEntries(MISSIONS.map((m) => [m.id, m]));
 const FORWARDED_EVENTS = [
   'enemyKilled', 'enemyCaptured', 'enemyReachedGoal', 'weaveCast', 'wardMiss', 'structureDestroyed',
   'structureDamaged', 'npcSaved', 'npcDied', 'warderDied', 'warderDowned', 'warderRevived', 'alarm', 'burnout',
-  'playerDowned', 'channelerShielded', 'secretFound', 'oathRestrained', 'injuryCured',
+  'playerDowned', 'channelerShielded', 'secretFound', 'oathRestrained', 'injuryCured', 'damaneFreed',
 ];
 
 export class MissionEngine {
@@ -1979,7 +1983,9 @@ export class MissionEngine {
   /** Returns { def, state: 'available'|'locked'|'completed'|'closed', reason, outcome } for each visible mission. */
   catalog() {
     const p = this.game.player;
+    const saga = this.game.saga;
     return MISSIONS.filter((def) => !def.hidden && (!def.requires.ajah || def.requires.ajah === p.ajah))
+      .filter((def) => (def.story ? saga.isVisible(def.id) : !(saga.active && def.requires.maxRank)))
       .map((def) => ({ def, ...this.availability(def) }))
       .filter((entry) => !(entry.def.hideWhenLocked && entry.state !== 'available' && !entry.timeLocked && entry.state !== 'completed'));
   }

@@ -78,6 +78,20 @@
       </section>
     </div>
 
+    <!-- Touch controls (phones and tablets) -->
+    <div id="touch-controls" class="touch-controls" hidden>
+      <div id="joystick" class="joystick" aria-label="Move: drag"><div id="joystick-knob" class="joystick__knob"></div></div>
+      <div class="touch-buttons">
+        <button type="button" class="touch-btn touch-btn--cast" data-touch="cast">Cast</button>
+        <button type="button" class="touch-btn" data-touch="dash">Dash</button>
+        <button type="button" class="touch-btn" data-touch="repeat">Repeat</button>
+        <button type="button" class="touch-btn" data-touch="clear">Clear</button>
+        <button type="button" class="touch-btn" data-touch="ability" id="touch-ability" hidden>F</button>
+        <button type="button" class="touch-btn" data-touch="artifact" id="touch-artifact" hidden>R</button>
+      </div>
+      <button type="button" class="touch-pause" data-touch="pause" aria-label="Pause">❚❚</button>
+    </div>
+
     <div id="toasts" class="toasts" aria-live="polite"></div>
 
     <!-- Dialogue -->
@@ -100,6 +114,7 @@
           <button id="btn-continue" type="button" class="btn btn--primary" hidden>Continue</button>
           <button id="btn-new" type="button" class="btn btn--primary">New Initiate</button>
           <button type="button" class="btn btn--ghost" data-action="help">How to play</button>
+          <button type="button" class="btn btn--ghost" data-action="touch-toggle">Touch controls: Auto</button>
         </div>
         <p class="fineprint">Progress saves automatically. Failures, scars and burnouts are permanent.</p>
       </div>
@@ -107,12 +122,35 @@
 
     <!-- Character creation -->
     <section id="screen-create" class="screen" hidden>
-      <form id="create-form" class="panel-card" novalidate>
-        <h2>A girl arrives at the White Tower</h2>
+      <form id="create-form" class="panel-card create-card" novalidate>
+        <fieldset class="field">
+          <legend>How will you play?</legend>
+          <div id="mode-grid" class="affinity-grid"></div>
+        </fieldset>
+        <h2 id="create-heading">The Aes Sedai who finds the Dragon</h2>
         <label class="field">
           <span>Your name</span>
-          <input id="create-name" name="name" type="text" maxlength="24" autocomplete="off" required data-autofocus placeholder="e.g. Siuan">
+          <input id="create-name" name="name" type="text" maxlength="24" autocomplete="off" required data-autofocus placeholder="Your sister's name">
         </label>
+        <div id="saga-fields">
+          <fieldset class="field">
+            <legend>Your Ajah</legend>
+            <div id="ajah-pick" class="affinity-grid"></div>
+          </fieldset>
+          <fieldset class="field">
+            <legend>How long you have worn the shawl</legend>
+            <div id="service-grid" class="affinity-grid"></div>
+          </fieldset>
+          <fieldset class="field">
+            <legend>Why you went looking for the Dragon Reborn</legend>
+            <div id="origin-grid" class="affinity-grid"></div>
+          </fieldset>
+          <fieldset class="field">
+            <legend>Your Warder</legend>
+            <div id="warder-grid" class="affinity-grid"></div>
+            <input id="warder-name" name="warderName" type="text" maxlength="24" autocomplete="off" placeholder="Your Warder's name" hidden>
+          </fieldset>
+        </div>
         <fieldset class="field">
           <legend>The flow that answers you first</legend>
           <div id="affinity-grid" class="affinity-grid"></div>
@@ -120,7 +158,7 @@
         <p id="create-error" class="form-error" role="alert"></p>
         <div class="row">
           <button id="btn-create-back" type="button" class="btn btn--ghost">Back</button>
-          <button type="submit" class="btn btn--primary">Enter the Tower</button>
+          <button id="btn-create-go" type="submit" class="btn btn--primary">Begin the Saga</button>
         </div>
       </form>
     </section>
@@ -149,6 +187,7 @@
         <h2>Paused</h2>
         <button id="btn-resume" type="button" class="btn btn--primary">Resume</button>
         <button type="button" class="btn btn--ghost" data-action="help">How to play</button>
+        <button type="button" class="btn btn--ghost" data-action="touch-toggle">Touch controls: Auto</button>
         <button id="btn-abandon" type="button" class="btn btn--danger">Abandon mission (counts as failure)</button>
       </div>
     </section>

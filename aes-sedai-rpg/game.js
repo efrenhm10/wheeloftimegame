@@ -11,16 +11,21 @@ import { UI } from './ui.js';
 import { SisterManager, TowerPolitics, normalizePolitics } from './towerPolitics.js';
 import { Assignments } from './assignments.js';
 import { Ascension } from './ascension.js';
+import { Saga, normalizeSaga } from './saga.js';
 
 const SAVE_KEY = 'wot-aes-sedai:save:v1';
 const SAVE_VERSION = 1;
 const STEP = 1 / 60;
 const MAX_STEPS_PER_FRAME = 5;
 
+const TOUCH_KEY = 'wot-aes-sedai:touch';
+const TOUCH_MODES = ['auto', 'on', 'off'];
+
 class Input {
   constructor() {
     this.keys = new Set();
     this.queued = new Set();
+    this.axis = { x: 0, y: 0 };
     this.mouse = { x: 0, y: 0, worldX: 0, worldY: 0, inside: false };
   }
 
@@ -41,6 +46,7 @@ class Input {
   reset() {
     this.keys.clear();
     this.queued.clear();
+    this.axis = { x: 0, y: 0 };
   }
 }
 
@@ -62,6 +68,7 @@ class Game {
     this.politics = new TowerPolitics(this);
     this.assignments = new Assignments(this);
     this.ascension = new Ascension(this);
+    this.saga = new Saga(this);
     this.npcs = new SisterManager(this);
     this.ui = new UI(this);
     this.weekBusy = false;
@@ -84,6 +91,8 @@ class Game {
     this.resize();
     window.addEventListener('resize', () => this.resize());
     this.bindInput();
+    this.bindTouch();
+    this.applyTouchMode();
     window.addEventListener('error', (e) => this.ui.reportError(`Unexpected error: ${e.message ?? 'unknown'}`));
     window.addEventListener('unhandledrejection', (e) => {
       console.error('[game] unhandled rejection', e.reason);
@@ -97,6 +106,99 @@ class Game {
   }
 
   // -- input --------------------------------------------------------------------
+
+  // -- touch controls ---------------------------------------------------------------
+
+  get touchMode() {
+    const saved = storage.read(TOUCH_KEY);
+    return TOUCH_MODES.includes(saved) ? saved : 'auto';
+  }
+
+  get touchEnabled() {
+    const mode = this.touchMode;
+    if (mode !== 'auto') return mode === 'on';
+    return window.matchMedia?.('(pointer: coarse)').matches || 'ontouchstart' in window;
+  }
+
+  cycleTouchMode() {
+    const next = TOUCH_MODES[(TOUCH_MODES.indexOf(this.touchMode) + 1) % TOUCH_MODES.length];
+    storage.write(TOUCH_KEY, next);
+    this.applyTouchMode();
+  }
+
+  applyTouchMode() {
+    const on = this.touchEnabled;
+    document.body.classList.toggle('touch', on);
+    this.ui.setTouchControls(on, this.touchMode);
+  }
+
+  /** The nearest visible foe, or a point ahead of you: where a touch "Cast" aims. */
+  autoAim() {
+    const p = this.player;
+    const foe = this.enemies.nearest(p.x, p.y, 480, (e) => e.countsAsHostile && e.isVisibleTo(p) && this.map.lineOfSight(p.x, p.y, e.x, e.y));
+    if (foe) return { x: foe.x, y: foe.y };
+    return { x: p.x + Math.cos(p.facing) * 160, y: p.y + Math.sin(p.facing) * 160 };
+  }
+
+  bindTouch() {
+    const stick = document.getElementById('joystick');
+    const knob = document.getElementById('joystick-knob');
+    let pointer = null;
+    const move = (e) => {
+      const rect = stick.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const max = rect.width / 2;
+      let dx = e.clientX - cx;
+      let dy = e.clientY - cy;
+      const len = Math.hypot(dx, dy);
+      if (len > max) {
+        dx = (dx / len) * max;
+        dy = (dy / len) * max;
+      }
+      knob.style.transform = `translate(${dx}px, ${dy}px)`;
+      this.input.axis = { x: dx / max, y: dy / max };
+    };
+    const end = () => {
+      pointer = null;
+      knob.style.transform = '';
+      this.input.axis = { x: 0, y: 0 };
+    };
+    stick.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      pointer = e.pointerId;
+      stick.setPointerCapture(e.pointerId);
+      move(e);
+    });
+    stick.addEventListener('pointermove', (e) => {
+      if (e.pointerId === pointer) move(e);
+    });
+    stick.addEventListener('pointerup', end);
+    stick.addEventListener('pointercancel', end);
+    for (const btn of document.querySelectorAll('[data-touch]')) {
+      btn.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        const action = btn.dataset.touch;
+        if (action === 'pause') {
+          if (this.state === 'mission') this.pause();
+          else if (this.state === 'paused') this.resume();
+          return;
+        }
+        if (this.state !== 'mission' || this.ui.dialogueOpen || !this.player) return;
+        this.safely('touch', () => {
+          const aim = this.autoAim();
+          if (action === 'dash') this.input.queue('dash');
+          else if (action === 'cast') this.weaver.release(aim.x, aim.y);
+          else if (action === 'repeat') this.weaver.recastLast(aim.x, aim.y);
+          else if (action === 'clear') this.weaver.clearThreads();
+          else if (action === 'ability') this.weaver.useAjahAbility();
+          else if (action === 'artifact') this.weaver.useArtifact();
+        });
+      });
+    }
+    for (const btn of document.querySelectorAll('[data-action="touch-toggle"]')) btn.addEventListener('click', () => this.cycleTouchMode());
+    window.matchMedia?.('(pointer: coarse)').addEventListener?.('change', () => this.applyTouchMode());
+  }
 
   bindInput() {
     const typing = (e) => e.target instanceof HTMLElement && e.target.matches('input, textarea, select');
@@ -214,21 +316,27 @@ class Game {
     this.ui.showCreate();
   }
 
-  startNewGame(name, affinity) {
+  /** sagaOptions: { ajah, service, origin, warder } starts a Saga game; omit it for the Free Tower. */
+  startNewGame(name, affinity, sagaOptions = null) {
     try {
       this.player = new Player({ name, affinity });
+      if (sagaOptions) this.saga.begin(this.player, sagaOptions);
     } catch (err) {
       this.ui.reportError(err.message);
       return;
     }
-    this.player.addChronicle('Arrived at the White Tower as a Novice.', 'ceremony');
+    if (!sagaOptions) this.player.addChronicle('Arrived at the White Tower as a Novice.', 'ceremony');
     this.player.politics = normalizePolitics(null);
     this.ascension.ensureState();
+    if (sagaOptions) this.saga.applyStartingPolitics();
     this.politics.generateWeek();
     this.pendingEnding = null;
     this.save();
     this.updateCameraZoom();
-    this.startMission('garden_breach');
+    if (sagaOptions) {
+      this.ui.hubTab = 'missions';
+      this.startMission('saga_winternight');
+    } else this.startMission('garden_breach');
   }
 
   async continueGame() {
@@ -247,6 +355,7 @@ class Game {
       return;
     }
     this.player.politics = normalizePolitics(this.player.politics);
+    this.player.saga = normalizeSaga(this.player.saga);
     this.ascension.ensureState();
     if (!this.player.politics.pending.length && this.player.politics.week === 1) this.politics.generateWeek();
     this.pendingEnding = null;
@@ -298,6 +407,7 @@ class Game {
     this.input.reset();
     this.ui.hideScreens();
     this.ui.setHUDVisible(true);
+    if (this.touchEnabled && window.innerHeight > window.innerWidth) this.ui.toast('Turn your phone sideways for the best view of the battle.', 'info', 5);
   }
 
   freezeMission() {

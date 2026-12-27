@@ -1030,7 +1030,8 @@ export class TowerPolitics {
   maybeStartConspiracy() {
     const pol = this.pol;
     const p = this.player;
-    if (p.rankIndex < 2 || p.flags.amyrlin || pol.conspiracy?.active || pol.coup?.pending) return;
+    // In the Saga the Tower's fate is the story's: no procedural conspiracies.
+    if (p.rankIndex < 2 || p.saga || p.flags.amyrlin || pol.conspiracy?.active || pol.coup?.pending) return;
     if (pol.shawlWeek === null) pol.shawlWeek = pol.week;
     if (pol.week < pol.shawlWeek + 1) return;
     if (pol.flags.lastCoupWeek && pol.week < pol.flags.lastCoupWeek + 8) return;

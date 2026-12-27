@@ -86,6 +86,7 @@ export const ENEMY_TYPES = {
     hp: 150, speed: 92, radius: 12, damage: 10, attackRange: 14, attackCooldown: 1.0, windup: 0.3, xp: 90,
     aggroRange: 460, shape: 'channeler', color: '#101010', accent: '#e04040', stunResist: 0.35,
     ranged: { damage: 18, speed: 340, cooldown: 1.7, range: 400, windup: 0.4, color: '#ff4d4d', keepAway: 220, bind: 1.1 },
+    threatensLife: true,
   },
   bandit: {
     name: 'Bandit', faction: 'human', human: true, capturable: true, hp: 38, speed: 98, radius: 11, damage: 9,

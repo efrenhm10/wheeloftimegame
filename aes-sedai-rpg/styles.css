@@ -1754,3 +1754,235 @@ input[type='text']:focus {
   align-items: center;
   font: 0.84rem var(--font-ui);
 }
+
+/* ------------------------------------------------------------------ The Saga */
+
+.create-card {
+  width: min(900px, 100%);
+}
+
+#warder-name {
+  margin-top: 8px;
+}
+
+.timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 8px;
+}
+
+.timeline__item {
+  display: grid;
+  gap: 2px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--panel-border);
+  font: 0.82rem var(--font-ui);
+}
+
+.timeline__book {
+  font: 600 0.68rem var(--font-ui);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+
+.timeline__item--done {
+  border-color: rgba(120, 214, 126, 0.5);
+}
+
+.timeline__item--failed {
+  border-color: rgba(255, 90, 79, 0.5);
+}
+
+.timeline__item--next {
+  border-color: var(--gold);
+  background: rgba(217, 178, 106, 0.12);
+}
+
+.timeline__item--locked {
+  opacity: 0.45;
+}
+
+.fate-row {
+  display: grid;
+  grid-template-columns: auto auto 1fr auto;
+  gap: 8px;
+  align-items: baseline;
+  padding: 5px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  font: 0.86rem var(--font-ui);
+}
+
+.fate-row__state {
+  font-weight: 700;
+  color: var(--good);
+}
+
+.fate-row--dead .fate-row__state,
+.fate-row--damane .fate-row__state {
+  color: var(--danger);
+}
+
+.fate-row--stilled .fate-row__state,
+.fate-row--exiled .fate-row__state {
+  color: var(--warn);
+}
+
+.fate-row--none .fate-row__state {
+  color: var(--text-muted);
+}
+
+/* ------------------------------------------------------------------ Touch controls */
+
+.touch-controls {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 15;
+}
+
+.joystick {
+  position: absolute;
+  left: max(18px, env(safe-area-inset-left, 0px));
+  bottom: max(18px, env(safe-area-inset-bottom, 0px));
+  width: 130px;
+  height: 130px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.08);
+  border: 2px solid rgba(255, 255, 255, 0.25);
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.joystick__knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 54px;
+  height: 54px;
+  margin: -27px 0 0 -27px;
+  border-radius: 50%;
+  background: rgba(217, 178, 106, 0.55);
+  border: 2px solid rgba(255, 246, 216, 0.7);
+}
+
+.touch-buttons {
+  position: absolute;
+  right: max(14px, env(safe-area-inset-right, 0px));
+  bottom: max(14px, env(safe-area-inset-bottom, 0px));
+  display: grid;
+  grid-template-columns: repeat(2, 64px);
+  gap: 8px;
+  pointer-events: auto;
+}
+
+.touch-btn {
+  height: 52px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(22, 19, 31, 0.8);
+  color: var(--text);
+  font: 700 0.8rem var(--font-ui);
+  touch-action: manipulation;
+}
+
+.touch-btn--cast {
+  grid-column: span 2;
+  background: linear-gradient(180deg, #e2bd73, #b88e45);
+  color: #1a1206;
+}
+
+.touch-btn:active {
+  filter: brightness(1.4);
+}
+
+.touch-pause {
+  position: absolute;
+  top: max(10px, env(safe-area-inset-top, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  width: 46px;
+  height: 36px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  background: rgba(22, 19, 31, 0.8);
+  color: var(--text);
+  pointer-events: auto;
+}
+
+/* A compact HUD for phones. */
+body.touch .hud-status {
+  transform: scale(0.72);
+  transform-origin: top left;
+}
+
+body.touch .hud-mission {
+  transform: scale(0.72);
+  transform-origin: top right;
+}
+
+body.touch .minimap-wrap,
+body.touch .abilities,
+body.touch .weave-preview__reason {
+  display: none;
+}
+
+body.touch .hud-weave {
+  width: auto;
+  left: 50%;
+  bottom: max(10px, env(safe-area-inset-bottom, 0px));
+}
+
+body.touch .weave-row {
+  flex-direction: column;
+  gap: 6px;
+}
+
+body.touch .element-btn {
+  min-width: 54px;
+  min-height: 48px;
+}
+
+body.touch .element-btn span {
+  display: none;
+}
+
+body.touch .element-btn kbd {
+  display: none;
+}
+
+body.touch .element-btn::after {
+  content: attr(data-label);
+  font: 700 0.7rem var(--font-ui);
+}
+
+body.touch .weave-preview {
+  min-width: 0;
+  max-width: 46vw;
+  padding: 4px 8px;
+}
+
+body.touch .toasts {
+  top: auto;
+  bottom: 150px;
+  width: min(420px, 60vw);
+}
+
+body.touch .dialogue__panel {
+  max-height: 70vh;
+  overflow-y: auto;
+}
+
+body.touch .choice {
+  min-height: 46px;
+}
+
+@media (orientation: portrait) {
+  body.touch .hud-weave {
+    bottom: 160px;
+  }
+}

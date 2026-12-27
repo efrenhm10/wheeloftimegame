@@ -360,6 +360,7 @@ export class Ascension {
   softCoupChecklist() {
     const pol = this.pol;
     return [
+      ...(this.player.saga ? [{ label: 'Not in the Saga: there, the story decides who holds the stole', met: false }] : []),
       { label: 'Sit in the Hall', met: this.office === 'sitter' },
       { label: `A coalition of ${MAJORITY} Ajahs including your own (now ${pol.coalition.length})`, met: pol.coalition.length >= MAJORITY },
       { label: `Tower Stability at ${SOFT_COUP_STABILITY} or below: the Amyrlin must be weak (now ${pol.stability})`, met: pol.stability <= SOFT_COUP_STABILITY },

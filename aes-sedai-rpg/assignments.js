@@ -607,6 +607,7 @@ function arrive(run, built) {
   run.flags.arrived = true;
   run.useMap(built, { keepVitals: !fresh });
   const p = run.player;
+  run.game.saga.spawnWarder(run);
   if (p.mod('maxWarders', 0)) run.allies.spawnWarders(p.warders, p.x, p.y);
 }
 

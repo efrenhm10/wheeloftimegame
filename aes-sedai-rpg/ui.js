@@ -7,6 +7,7 @@ import { ELEMENTS, ELEMENT_BY_ID, TER_ANGREAL, WEAVES, dangerState, weaveTierLab
 import { WARDER_COMMANDS } from './allies.js';
 import { actionsPerWeek } from './towerPolitics.js';
 import { NATIONS } from './assignments.js';
+import { CHAPTERS, CHARACTERS, FATE_LABELS, ORIGINS, SERVICE } from './saga.js';
 
 const $ = (id) => {
   const el = document.getElementById(id);
@@ -54,6 +55,18 @@ const ENDINGS = {
   oathless: {
     title: 'Oathless',
     text: 'You would not take the Oaths. The Tower cannot hold a woman of your strength unbound. You are put out at dawn, and the sisters watch you from the walls until you are out of sight.',
+  },
+  dragon_fallen: {
+    title: 'The Dragon Has Fallen',
+    text: 'Rand al\'Thor is dead, and there was no one left who could bring him back. There will be no Dragon at Shayol Ghul. When the last seal breaks, the Dark One will walk free into a world with no one to face him, and the Wheel itself will break.',
+  },
+  dragon_gentled: {
+    title: 'Gentled',
+    text: 'You did what your Ajah always taught you, and severed the man from the Source. He did not go mad; he only wept. When the seals break at last, there is no Dragon to stand against the Dark One. The Red Ajah will call it a triumph, for a little while.',
+  },
+  dark_one: {
+    title: 'The Shadow Wins',
+    text: 'The line broke at Thakan\'dar. The Dark One touches the world, and the world unmakes itself thread by thread. The Wheel of Time stops turning.',
   },
   traitor: {
     title: 'Stilled for Treason',
@@ -154,6 +167,7 @@ export class UI {
 
   setHUDVisible(visible) {
     this.el.hud.hidden = !visible;
+    $('touch-controls').hidden = !visible || !this.touchOn;
     if (visible) this.cache.clear();
   }
 
@@ -185,6 +199,38 @@ export class UI {
   // -- creation ----------------------------------------------------------------
 
   buildCreateForm() {
+    const card = (name, value, label, desc, { checked = false, accent = null } = {}) =>
+      h('label', { class: 'affinity-card', style: accent ? { '--accent': accent } : {} },
+        h('input', { type: 'radio', name, value, checked }),
+        h('span', { class: 'affinity-card__name', text: label }),
+        h('span', { class: 'affinity-card__desc', text: desc }));
+    $('mode-grid').replaceChildren(
+      card('mode', 'saga', 'The Saga', 'You are the Aes Sedai who finds the Dragon Reborn, in Moiraine\'s place. From Winternight to Tarmon Gai\'don; your choices decide who lives.', { checked: true, accent: '#e0b040' }),
+      card('mode', 'free', 'Free Tower', 'Begin as a Novice and climb the White Tower on your own terms: missions, politics, the Hall and the Amyrlin Seat.', { accent: '#9ad9ea' }),
+    );
+    $('ajah-pick').replaceChildren(...AJAH_ORDER.map((id, i) => card('ajah', id, `${AJAHS[id].name}: ${AJAHS[id].epithet}`, `${AJAHS[id].archetype}. ${AJAHS[id].passive.name}.`, { checked: i === 0, accent: AJAHS[id].color })));
+    $('service-grid').replaceChildren(...Object.entries(SERVICE).map(([id, s]) => card('service', id, `${s.label}: ${s.years.toLowerCase()}`, `${s.description} Starts at level ${s.level}, ${s.prestige} prestige.`, { checked: id === 'seasoned' })));
+    $('origin-grid').replaceChildren(...Object.entries(ORIGINS).map(([id, o]) => card('origin', id, o.label, `${o.description}${o.needs ? ' (Seasoned or Veteran only.)' : ''}`, { checked: id === 'prophecy' })));
+    $('warder-grid').replaceChildren(
+      card('warder', 'lan', 'Bond al\'Lan Mandragoran', 'The uncrowned King of Malkier, the deadliest swordsman alive.', { checked: true, accent: '#556655' }),
+      card('warder', 'own', 'Your own Warder', 'Name the man you bonded yourself.', { accent: '#7a8a7a' }),
+      card('warder', 'none', 'No Warder', 'You ride alone. (Red sisters bond no Warders.)', { accent: '#5a5a5a' }),
+    );
+    const sync = () => {
+      const data = new FormData(this.el.createForm);
+      const saga = data.get('mode') === 'saga';
+      $('saga-fields').hidden = !saga;
+      $('create-heading').textContent = saga ? 'The Aes Sedai who finds the Dragon' : 'A girl arrives at the White Tower';
+      $('btn-create-go').textContent = saga ? 'Begin the Saga' : 'Enter the Tower';
+      const red = data.get('ajah') === 'red';
+      for (const input of $('warder-grid').querySelectorAll('input')) {
+        input.disabled = red && input.value !== 'none';
+        if (red && input.value === 'none') input.checked = true;
+      }
+      $('warder-name').hidden = !saga || red || new FormData(this.el.createForm).get('warder') !== 'own';
+    };
+    this.el.createForm.addEventListener('change', sync);
+    this.syncCreate = sync;
     const grid = this.el.affinityGrid;
     grid.replaceChildren();
     for (const [id, aff] of Object.entries(AFFINITIES)) {
@@ -212,8 +258,33 @@ export class UI {
         this.el.createError.textContent = 'Choose the flow that answers you first.';
         return;
       }
+      const data = new FormData(this.el.createForm);
+      if (data.get('mode') !== 'saga') {
+        this.el.createError.textContent = '';
+        this.game.startNewGame(name, affinity);
+        return;
+      }
+      const ajah = data.get('ajah');
+      const service = data.get('service');
+      let origin = data.get('origin');
+      if (ORIGINS[origin]?.needs && !ORIGINS[origin].needs.includes(service)) {
+        this.el.createError.textContent = 'Only a Seasoned or Veteran sister could have shared that secret with Siuan. Choose another reason.';
+        return;
+      }
+      const warderChoice = ajah === 'red' ? 'none' : data.get('warder');
+      let warder = null;
+      if (warderChoice === 'lan') warder = { name: 'Lan', lan: true };
+      else if (warderChoice === 'own') {
+        const wname = $('warder-name').value.trim().replace(/\s+/g, ' ');
+        if (wname.length < 2 || !/^[\p{L}\p{M}' .-]+$/u.test(wname)) {
+          this.el.createError.textContent = 'Give your Warder a name (letters, spaces, apostrophes or hyphens).';
+          return;
+        }
+        warder = { name: wname, lan: false };
+      }
+      origin = origin ?? 'prophecy';
       this.el.createError.textContent = '';
-      this.game.startNewGame(name, affinity);
+      this.game.startNewGame(name, affinity, { ajah, service, origin, warder });
     });
   }
 
@@ -221,6 +292,7 @@ export class UI {
     this.el.createName.value = '';
     this.el.createError.textContent = '';
     this.showScreen('create');
+    this.syncCreate?.();
   }
 
   // -- toasts and errors ---------------------------------------------------------
@@ -280,6 +352,7 @@ export class UI {
           type: 'button',
           style: { '--accent': el.color },
           title: `${el.name} (${el.key})`,
+          'data-label': el.name,
           'aria-label': `Add a thread of ${el.name}`,
           onClick: () => this.game.weaver.addThread(el.id),
         }, h('kbd', { text: el.key }), h('span', { text: el.name })),
@@ -363,7 +436,23 @@ export class UI {
     this.el.effects.replaceChildren(...chips.map(([tone, text]) => h('span', { class: `chip chip--${tone}`, text })));
   }
 
+  setTouchControls(on, mode) {
+    $('touch-controls').hidden = !on || this.el.hud.hidden;
+    this.touchOn = on;
+    const label = { auto: 'Auto', on: 'On', off: 'Off' }[mode] ?? 'Auto';
+    for (const btn of document.querySelectorAll('[data-action="touch-toggle"]')) btn.textContent = `Touch controls: ${label}${mode === 'auto' ? (on ? ' (on)' : ' (off)') : ''}`;
+  }
+
   updateAbilities(p) {
+    if (this.touchOn) {
+      const ability = p.ajahDef?.ability;
+      const ab = $('touch-ability');
+      ab.hidden = ability?.key !== 'F';
+      if (!ab.hidden) ab.textContent = p.abilityCooldown > 0 ? `${Math.ceil(p.abilityCooldown)}s` : ability.name.split(' ')[0];
+      const art = $('touch-artifact');
+      art.hidden = !p.canUseArtifacts;
+      if (!art.hidden) art.textContent = p.artifactCooldown > 0 ? `${Math.ceil(p.artifactCooldown)}s` : 'Artifact';
+    }
     const items = [['Space', 'Dash', p.dashCooldown]];
     const ability = p.ajahDef?.ability;
     if (ability?.key === 'F') items.push(['F', ability.name, p.abilityCooldown]);
@@ -402,7 +491,7 @@ export class UI {
     let riskLevel = 'none';
     let reason = '';
     if (pv.empty) {
-      name = g.weaver.lastPattern ? `Ready: ${g.weaver.identify(g.weaver.lastPattern)?.name ?? 'last pattern'} on right-click` : 'Gather threads (1-5)';
+      name = g.weaver.lastPattern ? `Ready: ${g.weaver.identify(g.weaver.lastPattern)?.name ?? 'last pattern'} on ${this.touchOn ? 'Repeat' : 'right-click'}` : this.touchOn ? 'Tap elements to gather threads' : 'Gather threads (1-5)';
     } else if (pv.status === 'unformed' || pv.status === 'unknown') {
       name = pv.title;
       riskLevel = 'volatile';
@@ -725,7 +814,7 @@ export class UI {
         h('button', { type: 'button', class: 'btn btn--ghost', 'data-action': 'help', onClick: () => { this.returnScreen = 'hub'; this.showScreen('help'); } }, 'How to play')),
       this.weekBar(),
     );
-    const tabs = [['missions', 'Missions'], ['tower', p.politics?.pending.length ? `Tower (${p.politics.pending.length})` : 'Tower'], ['initiate', p.statPoints ? `Initiate (${p.statPoints})` : 'Initiate'], ['weaves', 'Weaves'], ['chronicle', 'Chronicle']];
+    const tabs = [['missions', 'Missions'], ...(p.saga ? [['pattern', 'The Pattern']] : []), ['tower', p.politics?.pending.length ? `Tower (${p.politics.pending.length})` : 'Tower'], ['initiate', p.statPoints ? `Initiate (${p.statPoints})` : 'Initiate'], ['weaves', 'Weaves'], ['chronicle', 'Chronicle']];
     if (p.canUseArtifacts) tabs.splice(3, 0, ['artifacts', 'Ter\'angreal']);
     if (!tabs.some(([id]) => id === this.hubTab)) this.hubTab = 'missions';
     this.el.hubTabs.replaceChildren(
@@ -741,7 +830,7 @@ export class UI {
           },
         }, label)),
     );
-    const body = { missions: () => this.hubMissions(), tower: () => this.hubTower(), initiate: () => this.hubInitiate(), weaves: () => this.hubWeaves(), artifacts: () => this.hubArtifacts(), chronicle: () => this.hubChronicle() }[this.hubTab]();
+    const body = { missions: () => this.hubMissions(), pattern: () => this.hubPattern(), tower: () => this.hubTower(), initiate: () => this.hubInitiate(), weaves: () => this.hubWeaves(), artifacts: () => this.hubArtifacts(), chronicle: () => this.hubChronicle() }[this.hubTab]();
     this.el.hubBody.replaceChildren(body);
   }
 
@@ -784,7 +873,7 @@ export class UI {
       }
       wrap.append(list, h('p', { class: 'muted', text: 'A new set of assignments is posted every week. Roads between the Tower and the kingdoms are rarely quiet.' }));
     }
-    const groups = new Map([['The White Tower', []]]);
+    const groups = new Map([['The Wheel of Time', []], ['The White Tower', []]]);
     for (const entry of g.missions.catalog()) {
       if (!groups.has(entry.def.chapter)) groups.set(entry.def.chapter, []);
       groups.get(entry.def.chapter).push(entry);
@@ -810,6 +899,70 @@ export class UI {
       }
       wrap.append(list);
     }
+    return wrap;
+  }
+
+  /** The Saga: chapters, the fates of everyone you set out with, and the ledger of your choices. */
+  hubPattern() {
+    const g = this.game;
+    const p = g.player;
+    const s = p.saga;
+    const saga = g.saga;
+    const wrap = h('div', { class: 'hub-initiate' });
+    const next = saga.nextChapter();
+    const timeline = h('section', { class: 'panel panel--wide' }, h('h3', { text: `The Saga of ${p.name}, ${SERVICE[s.service]?.years.toLowerCase() ?? ''}` }));
+    const list = h('ol', { class: 'timeline' });
+    for (const ch of CHAPTERS) {
+      const done = s.completed[ch.id];
+      const state = done === 'success' ? 'done' : done ? 'failed' : ch.id === next?.id ? 'next' : 'locked';
+      list.append(h('li', { class: `timeline__item timeline__item--${state}` },
+        h('span', { class: 'timeline__book', text: ch.book }),
+        h('strong', { text: ch.title }),
+        h('span', { class: 'muted', text: state === 'done' ? 'Written into the Pattern' : state === 'failed' ? 'Went badly; the Pattern bent around it' : state === 'next' ? (saga.gate(ch.id) ?? 'Waiting for you in the Missions tab') : '' })));
+    }
+    timeline.append(list);
+    if (s.ending) timeline.append(h('p', { class: 'muted', text: 'Your saga is complete. The Wheel turns on.' }));
+    wrap.append(timeline);
+
+    const fates = h('section', { class: 'panel' }, h('h3', { text: 'Those who walk with you' }));
+    for (const [key, c] of Object.entries(CHARACTERS)) {
+      if (key === 'warder' && !s.warder) continue;
+      const fate = s.fates[key];
+      fates.append(h('div', { class: `fate-row fate-row--${fate}` },
+        h('span', { class: 'ajah-dot', style: { '--accent': c.color } }),
+        h('strong', { text: key === 'warder' ? s.warder.name : c.name }),
+        h('span', { class: 'muted', text: key === 'warder' ? 'Your Warder' : c.role }),
+        h('span', { class: 'fate-row__state', text: FATE_LABELS[fate] ?? fate })));
+    }
+    fates.append(h('p', { class: 'muted', text: 'Keep them alive: heal the fallen before they bleed out. If Rand dies, only Nynaeve can bring him back, and it will cost her the Source.' }));
+    wrap.append(fates);
+
+    const w = s.world;
+    const meter = (label, value, note) => h('div', { class: 'meter-row' },
+      h('div', { class: 'meter-row__head' }, h('span', { text: label }), h('span', { class: 'meter-row__value', text: `${value} / 100` })),
+      h('div', { class: `meter meter--${value >= 60 ? 'good' : value <= 30 ? 'critical' : 'warn'}`, style: { '--fill': (value / 100).toFixed(3) } }, h('div', { class: 'meter__fill' })),
+      note ? h('p', { class: 'muted', text: note }) : null);
+    const facts = [
+      ['Your allegiance', w.allegiance === 'salidar' ? 'With Siuan and the rebels in Salidar' : w.allegiance === 'elaida' ? 'With Elaida\'s Tower in Tar Valon' : w.allegiance === 'rand' ? 'With Rand, and neither Hall' : w.towerSplit ? 'Undeclared' : 'The Tower is still whole'],
+      ['The Black Ajah', { hidden: 'Unseen', suspected: 'You know Liandrin\'s secret', strong: 'Strong, and warned of you' }[w.blackAjah] ?? w.blackAjah],
+      ['The Horn of Valere', w.hornSafe ? 'Safe' : 'Was stolen'],
+      ['Mat\'s dagger', { none: 'Never taken', carried: 'Mat carries it; it is killing him', healed: 'Its hold was broken', stolen: 'Gone north with Padan Fain' }[w.matDagger] ?? w.matDagger],
+      ['Callandor', w.callandor ? 'In Rand\'s hand' : 'Not yet drawn'],
+      ['Lanfear', { free: 'Free', gone: 'Gone through the doorframe', captured: 'Shielded and held' }[w.lanfear] ?? w.lanfear],
+      ['Saidin', w.taintCleansed ? 'Clean' : 'Still tainted'],
+    ];
+    wrap.append(h('section', { class: 'panel' },
+      h('h3', { text: 'The Pattern ledger' }),
+      meter('Rand\'s trust in you', w.randTrust, 'Every choice you make about him moves this. It matters at the Last Battle.'),
+      meter('Siuan\'s trust in you', w.siuanTrust),
+      meter('What the Tower knows of the Dragon', w.towerKnows, 'The more the Hall learns, the more its factions hunt him, and you.'),
+      h('dl', { class: 'derived' }, ...facts.flatMap(([k, v]) => [h('dt', { text: k }), h('dd', { text: v })]))));
+
+    const log = h('section', { class: 'panel' }, h('h3', { text: 'As it was written' }));
+    const recent = s.log.slice(-12).reverse();
+    if (!recent.length) log.append(h('p', { class: 'muted', text: 'Your story has not yet begun.' }));
+    for (const entry of recent) log.append(h('p', { class: `log-entry log-entry--${entry.tone}` }, entry.text));
+    wrap.append(log);
     return wrap;
   }
 
