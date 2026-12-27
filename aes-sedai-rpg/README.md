@@ -49,9 +49,9 @@ At Tarmon Gai'don the ledger is scored into an ending: A Memory of Light, Victor
 
 ## Playing on a phone
 
-Touch controls turn on automatically on phones and tablets; a **Touch controls** switch on the title and pause screens sets them to Auto, On or Off.
+Choose **Playing on: Computer** or **Phone or tablet** on the title or pause screen (the game guesses from your device until you choose). Phone mode switches on the touch controls, a compact layout for upright or sideways phones, and phone wording in hints and the help screen.
 - **Move:** drag the joystick on the left.
-- **Weave:** tap the element buttons to gather threads, then tap anywhere to cast there, or press **Cast** to aim at the nearest foe.
+- **Weave:** tap the element buttons to gather threads, then tap anywhere to cast there, or press **Cast** to aim at the nearest foe. The Cast button names the weave it will release; with nothing gathered it repeats your last weave, or throws a raw flow of your first element.
 - **Buttons:** Dash, Repeat, Clear and your Ajah's abilities sit on the right, with pause at the top.
 
 Turn the phone sideways for the best view.

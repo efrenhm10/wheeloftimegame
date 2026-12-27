@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="description" content="A top-down Wheel of Time action RPG: rise from Novice to Aes Sedai, weave the Five Powers, and survive the Shadow.">
   <title>The Wheel Weaves: Aes Sedai</title>
   <link rel="stylesheet" href="styles.css">
@@ -82,14 +82,14 @@
     <div id="touch-controls" class="touch-controls" hidden>
       <div id="joystick" class="joystick" aria-label="Move: drag"><div id="joystick-knob" class="joystick__knob"></div></div>
       <div class="touch-buttons">
-        <button type="button" class="touch-btn touch-btn--cast" data-touch="cast">Cast</button>
+        <button type="button" class="touch-btn touch-btn--cast" data-touch="cast" id="touch-cast">Cast</button>
         <button type="button" class="touch-btn" data-touch="dash">Dash</button>
         <button type="button" class="touch-btn" data-touch="repeat">Repeat</button>
         <button type="button" class="touch-btn" data-touch="clear">Clear</button>
         <button type="button" class="touch-btn" data-touch="ability" id="touch-ability" hidden>F</button>
         <button type="button" class="touch-btn" data-touch="artifact" id="touch-artifact" hidden>R</button>
+        <button type="button" class="touch-btn touch-btn--pause" data-touch="pause" aria-label="Pause">❚❚ Pause</button>
       </div>
-      <button type="button" class="touch-pause" data-touch="pause" aria-label="Pause">❚❚</button>
     </div>
 
     <div id="toasts" class="toasts" aria-live="polite"></div>
@@ -114,7 +114,11 @@
           <button id="btn-continue" type="button" class="btn btn--primary" hidden>Continue</button>
           <button id="btn-new" type="button" class="btn btn--primary">New Initiate</button>
           <button type="button" class="btn btn--ghost" data-action="help">How to play</button>
-          <button type="button" class="btn btn--ghost" data-action="touch-toggle">Touch controls: Auto</button>
+          <div class="device-pick" role="radiogroup" aria-label="What are you playing on?">
+            <span class="device-pick__label">Playing on</span>
+            <button type="button" class="device-btn" data-device="computer" role="radio">Computer</button>
+            <button type="button" class="device-btn" data-device="phone" role="radio">Phone or tablet</button>
+          </div>
         </div>
         <p class="fineprint">Progress saves automatically. Failures, scars and burnouts are permanent.</p>
       </div>
@@ -187,7 +191,11 @@
         <h2>Paused</h2>
         <button id="btn-resume" type="button" class="btn btn--primary">Resume</button>
         <button type="button" class="btn btn--ghost" data-action="help">How to play</button>
-        <button type="button" class="btn btn--ghost" data-action="touch-toggle">Touch controls: Auto</button>
+        <div class="device-pick" role="radiogroup" aria-label="What are you playing on?">
+            <span class="device-pick__label">Playing on</span>
+            <button type="button" class="device-btn" data-device="computer" role="radio">Computer</button>
+            <button type="button" class="device-btn" data-device="phone" role="radio">Phone or tablet</button>
+          </div>
         <button id="btn-abandon" type="button" class="btn btn--danger">Abandon mission (counts as failure)</button>
       </div>
     </section>
@@ -199,7 +207,16 @@
         <div class="help-grid">
           <div>
             <h3>Controls</h3>
-            <dl class="keys">
+            <dl class="keys keys--phone">
+              <dt>Joystick</dt><dd>Drag the circle at the bottom left to move</dd>
+              <dt>Element buttons</dt><dd>Tap Earth, Fire, Air, Water or Spirit to gather threads (up to three)</dd>
+              <dt>Cast</dt><dd>Release the weave at the nearest enemy. With no threads gathered, it repeats your last weave, or throws a raw flow of your first element</dd>
+              <dt>Tap the map</dt><dd>Release the weave exactly where you tap</dd>
+              <dt>Dash / Repeat / Clear</dt><dd>Dash out of danger, repeat your last weave, drop your threads</dd>
+              <dt>Ajah buttons</dt><dd>Your Ajah's ability and your ter'angreal appear beside them</dd>
+              <dt>❚❚</dt><dd>Pause, and switch between phone and computer controls</dd>
+            </dl>
+            <dl class="keys keys--computer">
               <dt><kbd>W A S D</kbd></dt><dd>Move</dd>
               <dt><kbd>1</kbd>–<kbd>5</kbd></dt><dd>Gather a thread: Earth, Fire, Air, Water, Spirit (up to three)</dd>
               <dt><kbd>Left click</kbd></dt><dd>Release the weave toward the cursor</dd>

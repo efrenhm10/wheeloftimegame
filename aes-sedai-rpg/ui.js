@@ -354,7 +354,15 @@ export class UI {
           title: `${el.name} (${el.key})`,
           'data-label': el.name,
           'aria-label': `Add a thread of ${el.name}`,
-          onClick: () => this.game.weaver.addThread(el.id),
+          // pointerdown, so quick taps on a phone are never swallowed as a double-tap zoom;
+          // click only for keyboard activation (detail 0).
+          onPointerdown: (e) => {
+            e.preventDefault();
+            this.game.weaver.addThread(el.id);
+          },
+          onClick: (e) => {
+            if (e.detail === 0) this.game.weaver.addThread(el.id);
+          },
         }, h('kbd', { text: el.key }), h('span', { text: el.name })),
       );
     }
@@ -436,15 +444,35 @@ export class UI {
     this.el.effects.replaceChildren(...chips.map(([tone, text]) => h('span', { class: `chip chip--${tone}`, text })));
   }
 
-  setTouchControls(on, mode) {
+  setTouchControls(on, device) {
     $('touch-controls').hidden = !on || this.el.hud.hidden;
     this.touchOn = on;
-    const label = { auto: 'Auto', on: 'On', off: 'Off' }[mode] ?? 'Auto';
-    for (const btn of document.querySelectorAll('[data-action="touch-toggle"]')) btn.textContent = `Touch controls: ${label}${mode === 'auto' ? (on ? ' (on)' : ' (off)') : ''}`;
+    for (const btn of document.querySelectorAll('[data-device]')) {
+      const active = btn.dataset.device === device;
+      btn.classList.toggle('device-btn--active', active);
+      btn.setAttribute('aria-checked', String(active));
+    }
+    this.cache.delete('abilities');
+    this.cache.delete('threads');
+  }
+
+  /** How to describe a control, for the device the player chose. */
+  controlHint(kind) {
+    const phone = this.touchOn;
+    return {
+      gather: phone ? 'Tap the element buttons to gather threads, then Cast.' : 'Gather threads first: keys 1-5 (Earth, Fire, Air, Water, Spirit).',
+      full: phone ? 'Your weave holds three threads. Cast it, or tap Clear.' : 'Your weave holds three threads. Release it, or clear with Q.',
+    }[kind];
   }
 
   updateAbilities(p) {
     if (this.touchOn) {
+      const w = this.game.weaver;
+      const pattern = w.threads.length ? w.threads : w.lastPattern ?? [p.affinity];
+      const weave = w.identify(pattern);
+      const castLabel = `Cast${weave ? `: ${weave.name}` : ''}`;
+      const castBtn = $('touch-cast');
+      if (castBtn.textContent !== castLabel) castBtn.textContent = castLabel;
       const ability = p.ajahDef?.ability;
       const ab = $('touch-ability');
       ab.hidden = ability?.key !== 'F';

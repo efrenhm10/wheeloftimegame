@@ -1901,6 +1901,8 @@ input[type='text']:focus {
 
 .touch-btn--cast {
   grid-column: span 2;
+  line-height: 1.15;
+  padding: 0 6px;
   background: linear-gradient(180deg, #e2bd73, #b88e45);
   color: #1a1206;
 }
@@ -1909,76 +1911,111 @@ input[type='text']:focus {
   filter: brightness(1.4);
 }
 
-.touch-pause {
-  position: absolute;
-  top: max(10px, env(safe-area-inset-top, 0px));
-  left: 50%;
-  transform: translateX(-50%);
-  width: 46px;
-  height: 36px;
-  border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.3);
-  background: rgba(22, 19, 31, 0.8);
-  color: var(--text);
-  pointer-events: auto;
+/* ------------------------------------------------------------------ Phone layout */
+
+.touch-btn--pause {
+  font-size: 0.72rem;
+  opacity: 0.85;
 }
 
-/* A compact HUD for phones. */
+body.touch,
+body.touch button {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+body.touch input,
+body.touch textarea {
+  -webkit-user-select: text;
+  user-select: text;
+  font-size: 16px; /* stops iOS zooming in on focus */
+}
+
+/* Status and objectives shrink into the top corners. */
 body.touch .hud-status {
-  transform: scale(0.72);
+  top: max(8px, env(safe-area-inset-top, 0px));
+  left: max(8px, env(safe-area-inset-left, 0px));
+  width: 300px;
+  transform: scale(0.6);
   transform-origin: top left;
 }
 
 body.touch .hud-mission {
-  transform: scale(0.72);
+  top: max(8px, env(safe-area-inset-top, 0px));
+  right: max(8px, env(safe-area-inset-right, 0px));
+  bottom: auto;
+  left: auto;
+  width: 300px;
+  max-height: none;
+  overflow: visible;
+  transform: scale(0.6);
   transform-origin: top right;
 }
 
+body.touch #hud-ajah,
+body.touch .hud-meta,
+body.touch #bar-xp,
+body.touch .danger__note,
+body.touch .hud-effects,
 body.touch .minimap-wrap,
 body.touch .abilities,
-body.touch .weave-preview__reason {
+body.touch .weave-preview__reason,
+body.touch .weave-preview__meta,
+body.touch .keys--computer,
+body.desktop .keys--phone {
   display: none;
 }
 
+/* The weave bar sits between the joystick and the buttons. */
 body.touch .hud-weave {
   width: auto;
+  max-width: calc(100vw - 16px);
   left: 50%;
   bottom: max(10px, env(safe-area-inset-bottom, 0px));
+  gap: 4px;
 }
 
 body.touch .weave-row {
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
 }
 
 body.touch .element-btn {
-  min-width: 54px;
+  min-width: 52px;
   min-height: 48px;
 }
 
-body.touch .element-btn span {
-  display: none;
-}
-
+body.touch .element-btn span,
 body.touch .element-btn kbd {
   display: none;
 }
 
 body.touch .element-btn::after {
   content: attr(data-label);
-  font: 700 0.7rem var(--font-ui);
+  font: 700 0.72rem var(--font-ui);
 }
 
 body.touch .weave-preview {
   min-width: 0;
   max-width: 46vw;
-  padding: 4px 8px;
+  padding: 3px 10px;
 }
 
+body.touch .weave-preview__main strong {
+  font-size: 0.85rem;
+}
+
+/* Messages appear in the middle of the top edge, clear of every control. */
 body.touch .toasts {
-  top: auto;
-  bottom: 150px;
-  width: min(420px, 60vw);
+  top: max(8px, env(safe-area-inset-top, 0px));
+  bottom: auto;
+  align-content: start;
+  width: min(360px, 40vw);
+  min-width: 0;
+  font-size: 0.8rem;
 }
 
 body.touch .dialogue__panel {
@@ -1990,8 +2027,79 @@ body.touch .choice {
   min-height: 46px;
 }
 
+/* Upright phones: the weave bar rises above the joystick and buttons, messages drop below the panels. */
 @media (orientation: portrait) {
   body.touch .hud-weave {
-    bottom: 160px;
+    bottom: calc(max(14px, env(safe-area-inset-bottom, 0px)) + 180px);
   }
+
+  body.touch .touch-buttons {
+    grid-template-columns: repeat(3, 58px);
+    gap: 6px;
+  }
+
+  body.touch .touch-btn {
+    height: 50px;
+    padding: 0 2px;
+    font-size: 0.66rem;
+    letter-spacing: -0.01em;
+    overflow: hidden;
+  }
+
+  body.touch .touch-btn--cast {
+    grid-column: span 3;
+  }
+
+  body.touch .hud-mission,
+  body.touch .hud-status {
+    transform: scale(0.55);
+  }
+
+  body.touch .toasts {
+    top: calc(max(8px, env(safe-area-inset-top, 0px)) + 92px);
+    width: min(340px, 86vw);
+  }
+
+  body.touch .joystick {
+    width: 120px;
+    height: 120px;
+  }
+}
+
+/* The menus' device choice. */
+.device-pick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.device-pick__label {
+  width: 100%;
+  font: 600 0.78rem var(--font-ui);
+  color: var(--text-muted);
+}
+
+.device-btn {
+  flex: 1;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--panel-border);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text);
+  font: 600 0.88rem var(--font-ui);
+  cursor: pointer;
+}
+
+.device-btn--active {
+  border-color: var(--gold);
+  background: rgba(217, 178, 106, 0.18);
+  color: var(--gold);
+}
+
+.device-btn:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
 }

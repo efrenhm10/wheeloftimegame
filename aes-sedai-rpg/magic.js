@@ -386,7 +386,7 @@ export class Weaver {
       return false;
     }
     if (this.threads.length >= MAX_THREADS) {
-      this.game.ui.toast('Your weave holds three threads. Release it, or clear with Q.', 'warn');
+      this.game.ui.toast(this.game.ui.controlHint('full'), 'warn');
       return false;
     }
     this.threads.push(elementId);
@@ -473,7 +473,7 @@ export class Weaver {
 
   release(tx, ty) {
     if (!this.threads.length) {
-      this.game.ui.toast('Gather threads first: keys 1-5 (Earth, Fire, Air, Water, Spirit).', 'info');
+      this.game.ui.toast(this.game.ui.controlHint('gather'), 'info');
       return false;
     }
     return this.castPattern(this.threads.slice(), tx, ty);

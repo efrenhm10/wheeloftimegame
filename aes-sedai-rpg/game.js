@@ -18,8 +18,9 @@ const SAVE_VERSION = 1;
 const STEP = 1 / 60;
 const MAX_STEPS_PER_FRAME = 5;
 
-const TOUCH_KEY = 'wot-aes-sedai:touch';
-const TOUCH_MODES = ['auto', 'on', 'off'];
+const DEVICE_KEY = 'wot-aes-sedai:device';
+const LEGACY_TOUCH_KEY = 'wot-aes-sedai:touch';
+const DEVICES = ['computer', 'phone'];
 
 class Input {
   constructor() {
@@ -109,27 +110,40 @@ class Game {
 
   // -- touch controls ---------------------------------------------------------------
 
-  get touchMode() {
-    const saved = storage.read(TOUCH_KEY);
-    return TOUCH_MODES.includes(saved) ? saved : 'auto';
+  /** 'phone' or 'computer': chosen on the title or pause screen, guessed from the device until then. */
+  get device() {
+    const saved = storage.read(DEVICE_KEY);
+    if (DEVICES.includes(saved)) return saved;
+    const legacy = storage.read(LEGACY_TOUCH_KEY);
+    if (legacy === 'on') return 'phone';
+    if (legacy === 'off') return 'computer';
+    const coarse = window.matchMedia?.('(pointer: coarse)').matches || 'ontouchstart' in window;
+    return coarse ? 'phone' : 'computer';
   }
 
   get touchEnabled() {
-    const mode = this.touchMode;
-    if (mode !== 'auto') return mode === 'on';
-    return window.matchMedia?.('(pointer: coarse)').matches || 'ontouchstart' in window;
+    return this.device === 'phone';
   }
 
-  cycleTouchMode() {
-    const next = TOUCH_MODES[(TOUCH_MODES.indexOf(this.touchMode) + 1) % TOUCH_MODES.length];
-    storage.write(TOUCH_KEY, next);
+  setDevice(device) {
+    if (!DEVICES.includes(device)) return;
+    storage.write(DEVICE_KEY, device);
     this.applyTouchMode();
   }
 
   applyTouchMode() {
     const on = this.touchEnabled;
     document.body.classList.toggle('touch', on);
-    this.ui.setTouchControls(on, this.touchMode);
+    document.body.classList.toggle('desktop', !on);
+    this.ui.setTouchControls(on, this.device);
+  }
+
+  /** Cast on a phone: the gathered weave, else the last one, else a raw flow of your affinity. */
+  touchCast(x, y) {
+    const w = this.weaver;
+    if (w.threads.length) return w.release(x, y);
+    if (w.lastPattern) return w.recastLast(x, y);
+    return w.castPattern([this.player.affinity ?? 'fire'], x, y);
   }
 
   /** The nearest visible foe, or a point ahead of you: where a touch "Cast" aims. */
@@ -188,7 +202,7 @@ class Game {
         this.safely('touch', () => {
           const aim = this.autoAim();
           if (action === 'dash') this.input.queue('dash');
-          else if (action === 'cast') this.weaver.release(aim.x, aim.y);
+          else if (action === 'cast') this.touchCast(aim.x, aim.y);
           else if (action === 'repeat') this.weaver.recastLast(aim.x, aim.y);
           else if (action === 'clear') this.weaver.clearThreads();
           else if (action === 'ability') this.weaver.useAjahAbility();
@@ -196,7 +210,7 @@ class Game {
         });
       });
     }
-    for (const btn of document.querySelectorAll('[data-action="touch-toggle"]')) btn.addEventListener('click', () => this.cycleTouchMode());
+    for (const btn of document.querySelectorAll('[data-device]')) btn.addEventListener('click', () => this.setDevice(btn.dataset.device));
     window.matchMedia?.('(pointer: coarse)').addEventListener?.('change', () => this.applyTouchMode());
   }
 
@@ -264,6 +278,7 @@ class Game {
       const { worldX, worldY } = this.input.mouse;
       this.safely('weave', () => {
         if (e.button === 2) this.weaver.recastLast(worldX, worldY);
+        else if (e.button === 0 && e.pointerType === 'touch') this.touchCast(worldX, worldY);
         else if (e.button === 0) this.weaver.release(worldX, worldY);
       });
     });
@@ -407,7 +422,10 @@ class Game {
     this.input.reset();
     this.ui.hideScreens();
     this.ui.setHUDVisible(true);
-    if (this.touchEnabled && window.innerHeight > window.innerWidth) this.ui.toast('Turn your phone sideways for the best view of the battle.', 'info', 5);
+    if (this.touchEnabled && window.innerHeight > window.innerWidth && !this.sidewaysHinted) {
+      this.sidewaysHinted = true;
+      this.ui.toast('Tip: turn your phone sideways for a wider view.', 'info', 4);
+    }
   }
 
   freezeMission() {
@@ -758,12 +776,14 @@ class Game {
     const p = this.player;
     const cam = this.camera;
     const t = 1 - Math.exp(-8 * dt);
+    // On an upright phone the weave bar fills the lower middle: frame the player higher up.
+    const lift = this.touchEnabled && window.innerHeight > window.innerWidth ? cam.viewH * 0.12 : 0;
     cam.x += (p.x - cam.x) * t;
-    cam.y += (p.y - cam.y) * t;
+    cam.y += (p.y + lift - cam.y) * t;
     const halfW = cam.viewW / 2;
     const halfH = cam.viewH / 2;
     cam.x = this.map.width <= cam.viewW ? this.map.width / 2 : clamp(cam.x, halfW, this.map.width - halfW);
-    cam.y = this.map.height <= cam.viewH ? this.map.height / 2 : clamp(cam.y, halfH, this.map.height - halfH);
+    cam.y = this.map.height <= cam.viewH - lift ? this.map.height / 2 + lift : clamp(cam.y, halfH, this.map.height - halfH + lift);
   }
 
   render() {
